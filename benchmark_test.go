@@ -1,6 +1,7 @@
 package rill
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -292,5 +293,29 @@ func BenchmarkMapReduce(b *testing.B) {
 			time.Sleep(50 * time.Microsecond)
 			return 0, nil
 		})
+	})
+}
+
+func BenchmarkBatch(b *testing.B) {
+	sizes := []int{10, 100, 1000}
+	errSkip := errors.New("skip")
+
+	benchmarkThroughputForLevels(b, "full", sizes, func(in <-chan Try[int], size int) {
+		// pass-through Map, so this workload has the same overhead as "partial"
+		out := Map(in, 1, func(x int) (int, error) {
+			return x, nil
+		})
+		Drain(Batch(out, size, -1))
+	})
+
+	benchmarkThroughputForLevels(b, "partial", sizes, func(in <-chan Try[int], size int) {
+		// every 10th item is an error that ends the batch, so batches are at most 9 items
+		out := Map(in, 1, func(x int) (int, error) {
+			if x%10 == 0 {
+				return 0, errSkip
+			}
+			return x, nil
+		})
+		Drain(Batch(out, size, -1))
 	})
 }
