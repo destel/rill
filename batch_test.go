@@ -58,8 +58,8 @@ func TestBatch(t *testing.T) {
 			send(32)
 			sendError(fmt.Errorf("err1"))
 
-			// flush by timeout again: the error disarmed the previous deadline,
-			// otherwise [41] would have flushed alone before 42 arrived
+			// flush by timeout again: the deadline restarts at 41, the first item of the new batch.
+			// The previous batch's deadline would have flushed [41] alone before 42 arrived
 			send(41)
 			time.Sleep(4 * time.Second)
 			send(42)
@@ -76,10 +76,15 @@ func TestBatch(t *testing.T) {
 
 		out := Batch(in, 4, 5*time.Second)
 
-		outSlice := toUnifiedStringSlice(out, "%v")
-		th.ExpectSlice(t, outSlice, []string{
-			"[11 12 13 14]", "[21 22 23]", "[31 32]", "err1", "[41 42]", "err2", "err3", "[51 52]",
-		})
+		// Batches are formatted after the stream has ended,
+		// so any memory sharing between them shows up as overwritten values.
+		outSlice := toItemSlice(out)
+		th.ExpectValue(t, fmt.Sprint(outSlice), "[[11 12 13 14] [21 22 23] [31 32] err1 [41 42] err2 err3 [51 52]]")
+
+		// Allocation property, not a contract: every batch is allocated at its exact size.
+		for _, item := range outSlice {
+			th.ExpectValue(t, cap(item.Value), len(item.Value))
+		}
 	})
 
 	th.RunSynctest(t, "no timeout", func(t *testing.T) {
@@ -107,10 +112,15 @@ func TestBatch(t *testing.T) {
 
 		out := Batch(in, 4, -1)
 
-		outSlice := toUnifiedStringSlice(out, "%v")
-		th.ExpectSlice(t, outSlice, []string{
-			"[11 12 13 14]", "[21 22]", "err1", "err2", "err3", "[31 32]",
-		})
+		// Batches are formatted after the stream has ended,
+		// so any memory sharing between them shows up as overwritten values.
+		outSlice := toItemSlice(out)
+		th.ExpectValue(t, fmt.Sprint(outSlice), "[[11 12 13 14] [21 22] err1 err2 err3 [31 32]]")
+
+		// Allocation property, not a contract: every batch is allocated at its exact size.
+		for _, item := range outSlice {
+			th.ExpectValue(t, cap(item.Value), len(item.Value))
+		}
 	})
 }
 

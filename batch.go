@@ -42,14 +42,30 @@ func Batch[A any](in <-chan Try[A], size int, timeout time.Duration) <-chan Try[
 		t := time.NewTimer(1 * time.Hour)
 		t.Stop()
 
-		var batch []A
+		// buf accumulates the pending batch. Its capacity is always equal to size.
+		buf := make([]A, 0, size)
 
 		flush := func() {
 			t.Stop() // no need to drain t.C since Go 1.23
 
-			if len(batch) > 0 {
+			switch {
+			case len(buf) == 0:
+				// nothing to flush
+
+			case len(buf) == size:
+				// Full batch: emit the buffer itself and start a new one
+				out <- Try[[]A]{Value: buf}
+				buf = make([]A, 0, size)
+
+			default:
+				// Partial batch: emit an exact-size copy
+				batch := make([]A, len(buf))
+				copy(batch, buf)
 				out <- Try[[]A]{Value: batch}
-				batch = nil
+
+				// reuse the buffer
+				clear(buf)
+				buf = buf[:0]
 			}
 		}
 
@@ -59,11 +75,8 @@ func Batch[A any](in <-chan Try[A], size int, timeout time.Duration) <-chan Try[
 		}
 
 		send := func(x A) {
-			if batch == nil {
-				batch = make([]A, 0, size)
-			}
-			batch = append(batch, x)
-			if len(batch) >= size {
+			buf = append(buf, x)
+			if len(buf) >= size {
 				flush()
 			}
 		}
@@ -101,7 +114,7 @@ func Batch[A any](in <-chan Try[A], size int, timeout time.Duration) <-chan Try[
 
 				send(x.Value)
 
-				if len(batch) == 1 {
+				if len(buf) == 1 {
 					// x became the first item in a new batch - start the timer.
 					t.Reset(timeout)
 				}
