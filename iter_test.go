@@ -16,7 +16,7 @@ import (
 func TestToSeq2(t *testing.T) {
 	t.Run("nil", func(t *testing.T) {
 		th.ExpectBlock(t, func(t *testing.T) {
-			for range ToSeq2[int](nil) {
+			for range ToSeq2[int](nil) { //nolint:errcheck
 			}
 		})
 	})
@@ -101,7 +101,7 @@ func TestToSeq2(t *testing.T) {
 			in = th.DontClose(in)
 
 			out := ToSeq2(in)
-			for range out {
+			for range out { //nolint:errcheck
 				break // early return immediately
 			}
 		})
@@ -115,7 +115,7 @@ func TestToSeq2(t *testing.T) {
 		out := ToSeq2(in, scope)
 
 		var outSlice []int
-		for val := range out {
+		for val := range out { //nolint:errcheck
 			outSlice = append(outSlice, val)
 		}
 
@@ -133,10 +133,10 @@ func TestToSeq2(t *testing.T) {
 		in := FromChan(th.FromRange(1, 21), nil)
 		out := ToSeq2(in, opt)
 
-		for range out {
+		for range out { //nolint:errcheck
 		}
 		second := 0
-		for range out {
+		for range out { //nolint:errcheck
 			second++
 		}
 
@@ -158,7 +158,7 @@ func TestToSeq2(t *testing.T) {
 
 		stopwatch.Start()
 		var outSlice []int
-		for val := range out {
+		for val := range out { //nolint:errcheck
 			if val == 5 {
 				break
 			}
@@ -186,7 +186,7 @@ func TestToSeq2(t *testing.T) {
 
 		// Ranged to the end: the outcome and the settle land together
 		in1 := FromChan(th.FromRange(0, 10), nil)
-		for range ToSeq2(in1, opt) {
+		for range ToSeq2(in1, opt) { //nolint:errcheck
 		}
 		th.ExpectValue(t, appliedCnt.Load(), 1)
 		th.ExpectValue(t, outcomeKnownCnt.Load(), 1)
@@ -195,7 +195,7 @@ func TestToSeq2(t *testing.T) {
 		// Broken early: the outcome lands at the break, the settle once the background drain is done
 		in2 := FromChan(th.FromRange(0, 10), nil)
 		in2 = th.DelayEach(in2, 1*time.Second)
-		for range ToSeq2(in2, opt, opt) {
+		for range ToSeq2(in2, opt, opt) { //nolint:errcheck
 			break
 		}
 		th.ExpectValue(t, appliedCnt.Load(), 3)
