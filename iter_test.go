@@ -49,6 +49,21 @@ func TestToSeq2(t *testing.T) {
 		th.ExpectSlice(t, outSlice, expectedSlice)
 	})
 
+	th.RunSynctest(t, "value alongside error", func(t *testing.T) {
+		in := make(chan Try[int], 1)
+		in <- Try[int]{Value: 10, Error: fmt.Errorf("err")}
+		close(in)
+
+		var items []Try[int]
+		for x, err := range ToSeq2(in) {
+			items = append(items, Try[int]{Value: x, Error: err})
+		}
+
+		th.ExpectValue(t, len(items), 1)
+		th.ExpectError(t, items[0].Error, "err")
+		th.ExpectValue(t, items[0].Value, 0) // zeroed
+	})
+
 	th.RunSynctest(t, "early exit", func(t *testing.T) {
 		in := FromSlice([]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, nil)
 		in = replaceWithError(in, 8, fmt.Errorf("err8"))
