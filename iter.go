@@ -54,7 +54,7 @@ func FromSeq2[A any](seq iter.Seq2[A, error]) <-chan Try[A] {
 
 // ToSeq2 converts the stream into an iterator of value-error pairs,
 // typically consumed with a for-range loop. Error items do not stop the
-// iteration: they are yielded as ordinary pairs.
+// iteration: they are yielded as (zero, err) pairs.
 //
 // The returned iterator is single-use and must be ranged over.
 //
@@ -93,7 +93,11 @@ func ToSeq2[A any](in <-chan Try[A], options ...SinkOption) iter.Seq2[A, error] 
 			}
 		})
 
+		var zero A
 		for x := range in {
+			if x.Error != nil {
+				x.Value = zero
+			}
 			if !yield(x.Value, x.Error) {
 				return
 			}
